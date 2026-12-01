@@ -361,6 +361,21 @@ jobs:
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" \
             2>&1 | tee "$RUNNER_TEMP/upload.log"
 
+      # TestFlight accepts the upload and leaves it PROCESSING; nothing in the
+      # upload touches the App Store version. Attach this run's build to the
+      # version it stamped, the way mintmark's TestFlight job does, so a release
+      # cannot finish green with the version still carrying an older build, and
+      # nothing has to remember to dispatch a separate attach job.
+      # Nothing here submits the version for review.
+      - name: Attach the build to the App Store version
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          BUNDLE_ID: us.innotel.coursemate
+        run: |
+          ASC_KEY_PATH="$KEY_PATH" VERSION_STRING="$MARKETING_VERSION" BUILD_NUMBER="$BUILD_NUMBER" \
+            node tools/asc-attach.mjs
+
       - name: Keep the build
         if: always()
         uses: actions/upload-artifact@v4
