@@ -391,11 +391,24 @@ jobs:
       # again on the next poll. Every path that releases writes it, not just the
       # schedule — a dispatch that skipped this looked finished and then rebuilt
       # the same tag on the next tick, once every ten minutes, forever.
+      #
+      # A version that already has one is a re-release, not an error. A dispatch
+      # after a build Apple rejected, or a second build for a version already in
+      # review, uploads and attaches exactly like the first one, and then used to
+      # die here on "tag already exists" — a red run for a release that worked.
+      # The marker only claims "this version has been built", which is already
+      # true, so it is left where it is and the run stays green.
       - name: Remember this tag was released
         if: success()
         run: |
           set -euo pipefail
+          MARKER="ios-release/${MARKETING_VERSION}"
+          marked=$(git ls-remote --tags --refs origin "refs/tags/${MARKER}" | awk '{print $1}')
+          if [ -n "$marked" ]; then
+            echo "::notice::${MARKER} already marks ${MARKETING_VERSION} as released at ${marked}; leaving it in place"
+            exit 0
+          fi
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag "ios-release/${MARKETING_VERSION}"
-          git push origin "refs/tags/ios-release/${MARKETING_VERSION}"
+          git tag "$MARKER"
+          git push origin "refs/tags/${MARKER}"
